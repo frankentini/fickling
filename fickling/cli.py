@@ -8,6 +8,7 @@ from pathlib import PurePosixPath
 from . import __version__, fickle, tracing
 from .analysis import Severity, check_safety
 from .constants import EXIT_CLEAN, EXIT_ERROR, EXIT_UNSAFE
+from .polyglot import find_file_properties, identify_pytorch_file_format
 from .exception import ResourceExhaustionError
 from .loader import scan_file, scan_zip_archive
 
@@ -234,6 +235,17 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="print a runtime trace while interpreting the input pickle file",
     )
+    options.add_argument(
+        "--identify",
+        action="store_true",
+        help="identify the file format of a PyTorch model file "
+        "(e.g., TorchScript v1.4, PyTorch v1.3, etc.)",
+    )
+    options.add_argument(
+        "--properties",
+        action="store_true",
+        help="display the low-level file properties used during format identification",
+    )
     parser.add_argument("--version", "-v", action="store_true", help="print the version and exit")
     options.add_argument(
         "--huggingface",
@@ -266,6 +278,19 @@ def main(argv: list[str] | None = None) -> int:
             print(f"fickling version {__version__}")
         else:
             print(__version__)
+        return EXIT_CLEAN
+
+    # Identify file format mode
+    if getattr(args, "identify", False) or getattr(args, "properties", False):
+        if args.PICKLE_FILE == "-":
+            sys.stderr.write("Error: --identify and --properties require a file path, not stdin\n")
+            return EXIT_ERROR
+        if getattr(args, "properties", False):
+            find_file_properties(args.PICKLE_FILE, print_properties=True)
+        if getattr(args, "identify", False):
+            identify_pytorch_file_format(
+                args.PICKLE_FILE, print_properties=False, print_results=True
+            )
         return EXIT_CLEAN
 
     # HuggingFace scanning mode
